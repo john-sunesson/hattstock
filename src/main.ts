@@ -121,11 +121,16 @@ function update() {
   viewer.show(parts, `${model.id}/${parts.length}`)
 
   const size = bounds(parts).size
-  const volume = parts.reduce((s, m) => s + signedVolume(m), 0) / 1000
+  const volumeOf = (ms: Mesh[]) => ms.reduce((s, m) => s + signedVolume(m), 0) / 1000
+  const volume = volumeOf(parts)
+  const solid = p.wall > 0 ? volumeOf(model.build(headSize(), { ...p, wall: 0 })) : volume
+  const hollow = solid - volume > 0.5
   const rows: [string, string][] = [
     [model.id === 'bratte' ? 'Hålets omkrets' : 'Omkrets vid hattbandet', `${fmt(state.head.circumference, 1)} cm`],
     ['Längd × bredd × höjd', `${fmt(size[1])} × ${fmt(size[0])} × ${fmt(size[2])} mm`],
-    ['Volym (massiv)', `${fmt(volume)} cm³`],
+    hollow
+      ? ['Volym (urgröpt)', `${fmt(volume)} cm³, ${fmt(100 * (1 - volume / solid))} % mindre än massiv`]
+      : ['Volym (massiv)', `${fmt(volume)} cm³`],
   ]
   const fit = checkFit(parts)
   if (parts.length > 1) {

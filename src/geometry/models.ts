@@ -1,4 +1,5 @@
 import { loft, solveAxes, SEGMENTS, type Mesh, type Ring } from './mesh'
+import { cavity } from './hollow'
 import { checkFit } from '../printers'
 
 export interface ParamDef {
@@ -41,30 +42,43 @@ const standParam: ParamDef = {
   max: 40,
   step: 1,
   default: 0,
-  help: 'Diameter på ett hål mitt i undersidan. Under 10 mm = inget hål.',
+  help: 'Diameter på ett hål mitt i undersidan. Under 10 mm = inget hål. I en urgröpt stock blir det en hylsa i urholkningens tak.',
 }
 
-/** Undersidan av en kullstock: plan botten, eventuellt med ett hål med konisk topp (kräver inget stöd). */
-function crownBase(a: number, b: number, height: number, standDiameter: number): { rings: Ring[]; poleStart: number } {
+const wallParam: ParamDef = {
+  key: 'wall',
+  label: 'Urgröpt botten',
+  unit: 'mm',
+  min: 0,
+  max: 30,
+  step: 1,
+  default: 0,
+  help: 'Godstjocklek runt en urholkning i undersidan. Taket är koniskt och kräver inget stöd. Under 3 mm = massiv stock.',
+}
+
+/**
+ * Sluter en kullstock nedtill. `outer` är ytterprofilen nerifrån och upp, med första ringen på z = 0.
+ * Urgröpt: en urholkning med koniskt tak, och ställets hål blir en grundare hylsa i taket.
+ * Annars plan botten, eventuellt med ett hål med konisk topp. Inget av det kräver stöd.
+ */
+function crown(outer: Ring[], height: number, standDiameter: number, wall: number): Mesh[] {
   const r = standDiameter / 2
-  if (r < 5) return { rings: [{ a, b, z: 0 }], poleStart: 0 }
+  const hollow = cavity(outer, height, wall, r)
+  if (hollow) return [loft([...hollow.rings, ...outer], { poleStart: hollow.apex, poleEnd: height })]
+  if (r < 5) return [loft(outer, { poleStart: 0, poleEnd: height })]
   const depth = Math.min(STAND_DEPTH, height - r - 15)
-  return {
-    rings: [
-      { a: r, b: r, z: depth },
-      { a: r, b: r, z: 0 },
-      { a, b, z: 0 },
-    ],
-    poleStart: depth + r,
-  }
+  const hole: Ring[] = [
+    { a: r, b: r, z: depth },
+    { a: r, b: r, z: 0 },
+  ]
+  return [loft([...hole, ...outer], { poleStart: depth + r, poleEnd: height })]
 }
 
 /** Kulle med rak sida nedtill och en kupol (superellips med exponent n) upptill. */
-function domeCrown(head: HeadSize, height: number, straight: number, n: number, stand: number): Mesh[] {
+function domeCrown(head: HeadSize, height: number, straight: number, n: number, stand: number, wall: number): Mesh[] {
   const { a, b } = solveAxes(head.circumference, head.ratio)
   const hs = clamp(straight, 10, height - 20)
-  const base = crownBase(a, b, height, stand)
-  const rings = base.rings
+  const rings: Ring[] = [{ a, b, z: 0 }]
   const steps = 36
   for (let i = 0; i < steps; i++) {
     const phi = (i / steps) * (Math.PI / 2)
@@ -72,21 +86,20 @@ function domeCrown(head: HeadSize, height: number, straight: number, n: number, 
     const s = Math.pow(Math.sin(phi), 2 / n)
     rings.push({ a: a * c, b: b * c, z: hs + (height - hs) * s })
   }
-  return [loft(rings, { poleStart: base.poleStart, poleEnd: height })]
+  return crown(rings, height, stand, wall)
 }
 
-function flatCrown(head: HeadSize, height: number, radius: number, stand: number): Mesh[] {
+function flatCrown(head: HeadSize, height: number, radius: number, stand: number, wall: number): Mesh[] {
   const { a, b } = solveAxes(head.circumference, head.ratio)
   const r = clamp(radius, 1, Math.min(height - 10, b - 25))
-  const base = crownBase(a, b, height, stand)
-  const rings = base.rings
+  const rings: Ring[] = [{ a, b, z: 0 }]
   const steps = 16
   for (let i = 0; i <= steps; i++) {
     const phi = (i / steps) * (Math.PI / 2)
     const inset = r * (1 - Math.cos(phi))
     rings.push({ a: a - inset, b: b - inset, z: height - r + r * Math.sin(phi) })
   }
-  return [loft(rings, { poleStart: base.poleStart, poleEnd: height })]
+  return crown(rings, height, stand, wall)
 }
 
 /** Platt brättestock: oval ring vars hål har huvudets omkrets. Kan delas för att få plats på plattan. */
@@ -128,8 +141,9 @@ export const MODELS: ModelDef[] = [
       { key: 'height', label: 'Höjd', unit: 'mm', min: 70, max: 200, step: 1, default: 130 },
       { key: 'straight', label: 'Rak sida nedtill', unit: 'mm', min: 10, max: 120, step: 1, default: 50, help: 'Höjden innan kupolen börjar runda av.' },
       standParam,
+      wallParam,
     ],
-    build: (head, p) => domeCrown(head, p.height, p.straight, 2, p.stand),
+    build: (head, p) => domeCrown(head, p.height, p.straight, 2, p.stand, p.wall),
   },
   {
     id: 'platt',
@@ -139,8 +153,9 @@ export const MODELS: ModelDef[] = [
       { key: 'height', label: 'Höjd', unit: 'mm', min: 40, max: 200, step: 1, default: 100 },
       { key: 'radius', label: 'Kantradie', unit: 'mm', min: 1, max: 45, step: 1, default: 20 },
       standParam,
+      wallParam,
     ],
-    build: (head, p) => flatCrown(head, p.height, p.radius, p.stand),
+    build: (head, p) => flatCrown(head, p.height, p.radius, p.stand, p.wall),
   },
   {
     id: 'cloche',
@@ -151,8 +166,9 @@ export const MODELS: ModelDef[] = [
       { key: 'straight', label: 'Rak sida nedtill', unit: 'mm', min: 10, max: 120, step: 1, default: 40 },
       { key: 'fullness', label: 'Fyllighet', unit: '', min: 2, max: 4, step: 0.1, default: 2.8, help: '2 = rund kupol, högre = fyrkantigare skuldra.' },
       standParam,
+      wallParam,
     ],
-    build: (head, p) => domeCrown(head, p.height, p.straight, p.fullness, p.stand),
+    build: (head, p) => domeCrown(head, p.height, p.straight, p.fullness, p.stand, p.wall),
   },
   {
     id: 'bratte',

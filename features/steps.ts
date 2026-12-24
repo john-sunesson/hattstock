@@ -7,6 +7,7 @@ import { parseStl } from '../src/export/stl'
 import { stlFile, threeMfFile } from '../src/export/files'
 import { checkFit } from '../src/printers'
 import { slicePerimeter } from '../src/geometry/slice'
+import { minWall } from '../src/geometry/measure'
 
 interface World {
   model: ModelDef
@@ -108,4 +109,25 @@ Then('innehåller 3MF-filen {int} objekt med samma antal trianglar som delarna',
 
 Then('består nedladdningen av {int} delar', (w: World, count: number) => {
   expect(w.downloaded.length).toBe(count)
+})
+
+Then('är godset runt urholkningen som tunnast {float} mm med högst 2 % avvikelse', (w: World, wall: number) => {
+  for (const m of w.downloaded) {
+    // Var sjunde mätpunkt räcker: 7 delar inte antalet segment, så alla vinklar runt ovalen kommer med.
+    const thinnest = minWall(m, 7)
+    expect(thinnest).toBeGreaterThan(wall * 0.98)
+    expect(thinnest).toBeLessThan(wall * 1.02)
+  }
+})
+
+Then('är volymen högst {int} % av den massiva stockens', (w: World, percent: number) => {
+  const volume = (parts: Mesh[]) => parts.reduce((s, m) => s + signedVolume(m), 0)
+  const solid = volume(w.model.build(w.head, { ...w.params, wall: 0 }))
+  expect((100 * volume(w.downloaded)) / solid).toBeLessThanOrEqual(percent)
+})
+
+Then('är volymen densamma som den massiva stockens', (w: World) => {
+  const volume = (parts: Mesh[]) => parts.reduce((s, m) => s + signedVolume(m), 0)
+  const solid = volume(w.model.build(w.head, { ...w.params, wall: 0 }))
+  expect(volume(w.downloaded) / solid).toBeCloseTo(1, 5)
 })
