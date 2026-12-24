@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hattstock – 3D-printbara hattstockar i din storlek</title>
+    <meta name="description" content="Parametriska hattstockar att ladda ner som STL eller 3MF för Bambu Lab P1S och X2D." />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>Hattstock</h1>
+      <p>Hattstockar att skriva ut själv. Fyll i dina mått, se modellen ändras och ladda ner en fil som är exakt den storleken.</p>
+    </header>
+
+    <nav id="models" class="models" aria-label="Välj modell"></nav>
+
+    <main class="work">
+      <section class="stage">
+        <div id="viewer" class="viewer" aria-label="3D-vy av vald hattstock"></div>
+        <p class="hint">Dra för att rotera, scrolla för att zooma. Rutnätet är byggplattan, 256 × 256 mm.</p>
+      </section>
+
+      <form id="panel" class="panel" onsubmit="return false">
+        <h2 id="model-name"></h2>
+        <p id="model-blurb" class="blurb"></p>
+
+        <fieldset>
+          <legend>Huvudmått</legend>
+          <div id="head-controls"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Form</legend>
+          <div id="shape-controls"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Mått och utskrift</legend>
+          <dl id="summary" class="summary"></dl>
+          <p id="fit" class="fit" role="status"></p>
+        </fieldset>
+
+        <div class="downloads">
+          <button type="button" id="dl-3mf" class="primary">Ladda ner 3MF</button>
+          <button type="button" id="dl-stl">Ladda ner STL</button>
+        </div>
+        <p id="file-note" class="note"></p>
+      </form>
+    </main>
+
+    <section class="tips">
+      <h2>Bra att veta</h2>
+      <ul>
+        <li><strong>Mät huvudet</strong> med ett måttband runt pannan, strax ovanför öronen, där hatten ska sitta. Lägg gärna till 0,5–1 cm om hatten ska ha svettrem eller foder.</li>
+        <li><strong>Material:</strong> hattar formas med ånga och värme, och PLA mjuknar redan vid cirka 60 °C. Skriv hellre ut i PETG, ABS eller ASA.</li>
+        <li><strong>Utskrift:</strong> stockarna står plant på plattan och behöver inget stöd. 3–4 väggar och 15–20 % fyllning räcker för att tåla nålar och tryck. Slipa och lacka gärna ytan.</li>
+        <li><strong>Delade brättestockar</strong> limmas ihop längs snittytorna. I Bambu Studio: välj <em>Arrange</em> så läggs delarna ut, vid behov på flera plattor.</li>
+      </ul>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
